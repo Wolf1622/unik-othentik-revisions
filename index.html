@@ -1,0 +1,320 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#18243b">
+  <title>UNIK & OTHENTIK - Révisions</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+
+  <!-- CONNEXION -->
+  <section id="auth-screen">
+    <div class="auth-card">
+      <div class="logo">🐺</div>
+      <h1>UNIK &amp; OTHENTIK</h1>
+      <p>Réviser ensemble, réussir ensemble.</p>
+
+      <form id="auth-form">
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" autocomplete="email" required>
+
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password"
+          autocomplete="current-password" minlength="8" required>
+
+        <button type="submit">Se connecter</button>
+        <button type="button" id="signup-btn">Créer un compte</button>
+        <button type="button" id="reset-btn">Mot de passe oublié ?</button>
+      </form>
+
+      <p id="auth-message" role="status"></p>
+    </div>
+  </section>
+
+  <!-- APPLICATION -->
+  <div id="app-screen" hidden>
+
+    <!-- MENU -->
+    <aside id="sidebar">
+      <div class="brand">
+        <span class="logo">🐺</span>
+        <h2>UNIK &amp; OTHENTIK</h2>
+        <p>Espace révisions IFOCOP</p>
+      </div>
+
+      <nav id="navigation">
+        <button data-page="dashboard" class="active">🏠 Tableau de bord</button>
+        <button data-page="modules">📚 Modules de formation</button>
+        <button data-page="sheets">📝 Fiches de révision</button>
+        <button data-page="quiz">❓ Quiz</button>
+        <button data-page="excel">📊 Exercices Excel</button>
+        <button data-page="exams">🎓 Examens blancs</button>
+        <button data-page="challenges">🎯 Défis</button>
+        <button data-page="leaderboard">🏆 Classement</button>
+        <button data-page="notes">📒 Mon bloc-notes</button>
+        <button data-page="planning">📅 Mon planning</button>
+        <button data-page="discussions">💬 Discussions</button>
+        <button data-page="documents">📁 Documents PDF</button>
+        <button data-page="notifications">🔔 Notifications</button>
+        <button data-page="profile">👤 Mon profil</button>
+        <button data-page="admin" id="admin-menu" hidden>⚙️ Administration</button>
+      </nav>
+
+      <button id="logout-btn">Se déconnecter</button>
+    </aside>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main id="main-content">
+      <header class="topbar">
+        <button id="menu-toggle" aria-label="Ouvrir le menu">☰</button>
+        <h1 id="page-title">Tableau de bord</h1>
+        <span id="user-name"></span>
+      </header>
+
+      <p id="app-message" role="status"></p>
+
+      <!-- TABLEAU DE BORD -->
+      <section id="page-dashboard" class="page">
+        <div class="welcome-card">
+          <h2>Bienvenue dans ton espace de révision !</h2>
+          <p>Apprendre, partager, progresser et réussir ensemble.</p>
+        </div>
+
+        <div class="stats-grid">
+          <article class="stat-card">
+            <span>❓ Quiz réalisés</span>
+            <strong id="stat-quiz">0</strong>
+          </article>
+
+          <article class="stat-card">
+            <span>📊 Exercices Excel</span>
+            <strong id="stat-excel">0</strong>
+          </article>
+
+          <article class="stat-card">
+            <span>🎓 Examens blancs</span>
+            <strong id="stat-exams">0</strong>
+          </article>
+
+          <article class="stat-card">
+            <span>🏆 Points gagnés</span>
+            <strong id="stat-points">0</strong>
+          </article>
+        </div>
+
+        <h2>Prochaines évaluations</h2>
+
+        <div class="evaluation-list">
+          <article><time datetime="2027-01-06">06 janvier 2027</time><h3>Écrits professionnels</h3></article>
+          <article><time datetime="2027-01-07">07 janvier 2027</time><h3>Gestion collaborative</h3></article>
+          <article><time datetime="2027-01-12">12 janvier 2027</time><h3>Achats et ventes</h3></article>
+          <article><time datetime="2027-01-13">13 janvier 2027</time><h3>Éléments comptables</h3></article>
+          <article><time datetime="2027-01-18">18 janvier 2027</time><h3>Accueil et gestion des conflits</h3></article>
+          <article><time datetime="2027-02-01">01 février 2027</time><h3>Organisation</h3></article>
+        </div>
+      </section>
+
+      <!-- MODULES -->
+      <section id="page-modules" class="page" hidden>
+        <h2>Mes modules de formation</h2>
+
+        <div class="modules-grid">
+          <button class="module-card" data-subject="Écrits professionnels">✍️ Écrits professionnels</button>
+          <button class="module-card" data-subject="Gestion collaborative">🤝 Gestion collaborative</button>
+          <button class="module-card" data-subject="Achats et ventes">🛒 Achats et ventes</button>
+          <button class="module-card" data-subject="Éléments comptables">🧮 Éléments comptables</button>
+          <button class="module-card" data-subject="Accueil et gestion des conflits">💬 Accueil et gestion des conflits</button>
+          <button class="module-card" data-subject="Organisation">📅 Organisation</button>
+          <button class="module-card" data-subject="Excel">📊 Excel</button>
+          <button class="module-card" data-subject="Word">📄 Word</button>
+        </div>
+
+        <div id="module-content"></div>
+      </section>
+
+      <!-- FICHES -->
+      <section id="page-sheets" class="page" hidden>
+        <h2>Fiches de révision</h2>
+
+        <form id="sheet-form">
+          <input id="sheet-title" placeholder="Titre de la fiche" required>
+          <input id="sheet-subject" placeholder="Module concerné" required>
+          <textarea id="sheet-content" placeholder="Contenu de la fiche" required></textarea>
+          <button type="submit">Proposer une fiche</button>
+        </form>
+
+        <div id="sheets-list"></div>
+      </section>
+
+      <!-- QUIZ -->
+      <section id="page-quiz" class="page" hidden>
+        <h2>Teste tes connaissances</h2>
+        <div id="quiz-list"></div>
+        <div id="quiz-content"></div>
+        <div id="quiz-feedback" role="status"></div>
+      </section>
+
+      <!-- EXCEL -->
+      <section id="page-excel" class="page" hidden>
+        <h2>Entraînement Excel</h2>
+        <p>Travaille directement dans un tableau interactif.</p>
+
+        <div id="excel-list"></div>
+        <div id="excel-instructions"></div>
+
+        <div id="excel-workspace" hidden>
+          <div class="formula-bar">
+            <span id="selected-cell">A1</span>
+            <label for="excel-formula">fx</label>
+            <input id="excel-formula" placeholder="Saisis ta formule">
+            <button id="validate-formula">Valider</button>
+          </div>
+
+          <div class="spreadsheet-container">
+            <table id="excel-grid"></table>
+          </div>
+
+          <div id="excel-feedback" role="status"></div>
+        </div>
+      </section>
+
+      <!-- EXAMENS BLANCS -->
+      <section id="page-exams" class="page" hidden>
+        <h2>Examens blancs</h2>
+        <div id="exam-list"></div>
+        <div id="exam-timer"></div>
+        <div id="exam-content"></div>
+      </section>
+
+      <!-- DEFIS -->
+      <section id="page-challenges" class="page" hidden>
+        <h2>Les défis du groupe</h2>
+        <div id="challenge-list"></div>
+      </section>
+
+      <!-- CLASSEMENT -->
+      <section id="page-leaderboard" class="page" hidden>
+        <h2>Classement du groupe</h2>
+        <p>La participation au classement est facultative.</p>
+
+        <form id="leaderboard-form">
+          <input id="leaderboard-name" placeholder="Ton pseudo" maxlength="40" required>
+          <label>
+            <input type="checkbox" id="leaderboard-optin">
+            Participer au classement
+          </label>
+          <button type="submit">Enregistrer</button>
+        </form>
+
+        <div id="leaderboard-list"></div>
+      </section>
+
+      <!-- BLOC-NOTES -->
+      <section id="page-notes" class="page" hidden>
+        <h2>Mon bloc-notes personnel</h2>
+        <p>Tes notes sont privées.</p>
+
+        <form id="note-form">
+          <input id="note-title" placeholder="Titre" required>
+          <textarea id="note-content" placeholder="Écris tes notes ici..." required></textarea>
+          <button type="submit">Enregistrer ma note</button>
+        </form>
+
+        <div id="notes-list"></div>
+      </section>
+
+      <!-- PLANNING -->
+      <section id="page-planning" class="page" hidden>
+        <h2>Mon planning personnel</h2>
+
+        <form id="planning-form">
+          <input id="planning-title" placeholder="Activité ou révision" required>
+          <label for="planning-date">Date</label>
+          <input type="date" id="planning-date" required>
+          <label for="planning-time">Heure</label>
+          <input type="time" id="planning-time">
+          <textarea id="planning-description" placeholder="Informations complémentaires"></textarea>
+          <button type="submit">Ajouter au planning</button>
+        </form>
+
+        <div id="planning-list"></div>
+      </section>
+
+      <!-- DISCUSSIONS -->
+      <section id="page-discussions" class="page" hidden>
+        <h2>Espace de discussion</h2>
+        <p>Échangeons, partageons et entraidons-nous.</p>
+
+        <div id="messages-list"></div>
+
+        <form id="message-form">
+          <textarea id="message-content" placeholder="Écris ton message..." required></textarea>
+          <button type="submit">Envoyer</button>
+        </form>
+      </section>
+
+      <!-- DOCUMENTS -->
+      <section id="page-documents" class="page" hidden>
+        <h2>Bibliothèque partagée</h2>
+        <p>Partage tes documents PDF avec le groupe.</p>
+
+        <form id="pdf-form">
+          <input type="file" id="pdf-file" accept="application/pdf,.pdf" required>
+          <button type="submit">Partager le PDF</button>
+        </form>
+
+        <div id="documents-list"></div>
+      </section>
+
+      <!-- NOTIFICATIONS -->
+      <section id="page-notifications" class="page" hidden>
+        <h2>Mes notifications et rappels</h2>
+
+        <form id="reminder-form">
+          <input id="reminder-title" placeholder="Titre du rappel" required>
+          <textarea id="reminder-message" placeholder="Message"></textarea>
+          <label for="reminder-date">Date et heure</label>
+          <input type="datetime-local" id="reminder-date" required>
+          <button type="submit">Créer un rappel</button>
+        </form>
+
+        <div id="notifications-list"></div>
+      </section>
+
+      <!-- PROFIL -->
+      <section id="page-profile" class="page" hidden>
+        <h2>Mon profil</h2>
+
+        <form id="profile-form">
+          <label for="profile-name">Nom affiché</label>
+          <input id="profile-name" required>
+          <label for="profile-email">Adresse e-mail</label>
+          <input id="profile-email" type="email" readonly>
+          <button type="submit">Enregistrer mon profil</button>
+        </form>
+      </section>
+
+      <!-- ADMINISTRATION -->
+      <section id="page-admin" class="page" hidden>
+        <h2>Administration</h2>
+        <h3>Fiches en attente de validation</h3>
+        <div id="pending-sheets"></div>
+        <h3>Modération des discussions</h3>
+        <div id="admin-discussions"></div>
+        <h3>Modération des documents</h3>
+        <div id="admin-documents"></div>
+      </section>
+
+      <footer>
+        UNIK &amp; OTHENTIK — Réviser ensemble, réussir ensemble.
+      </footer>
+
+    </main>
+  </div>
+</body>
+</html>
