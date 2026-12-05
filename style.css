@@ -1,0 +1,678 @@
+
+:root {
+  --primary: #8b5cf6;
+  --primary-dark: #6d28d9;
+  --sidebar: #181622;
+  --background: #f5f3fa;
+  --white: #ffffff;
+  --text: #252233;
+  --muted: #716b80;
+  --border: #e5e0ed;
+  --success: #16a34a;
+  --danger: #dc2626;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: var(--background);
+  color: var(--text);
+  line-height: 1.6;
+}
+
+h1, h2, h3, p {
+  margin-top: 0;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+button {
+  border: none;
+  border-radius: 10px;
+  padding: 12px 18px;
+  background: var(--primary-dark);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+button:hover {
+  background: var(--primary);
+}
+
+button:active {
+  transform: scale(.98);
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #a78bfa;
+  outline-offset: 3px;
+}
+
+input, textarea, select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: white;
+  color: var(--text);
+}
+
+textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--primary-dark);
+}
+
+form {
+  display: grid;
+  gap: 12px;
+}
+
+label {
+  font-weight: 600;
+}
+
+/* PAGE DE CONNEXION */
+
+#auth-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(
+    ellipse at top,
+    #503080,
+    #181622 70%
+  );
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 430px;
+  background: white;
+  padding: 32px;
+  border-radius: 24px;
+  text-align: center;
+  box-shadow: 0 20px 70px #0005;
+}
+
+.auth-card .logo {
+  width: 160px;
+  height: 160px;
+  margin: auto;
+  background: url("mascotte.png") center / contain no-repeat;
+  font-size: 0;
+}
+
+.auth-card h1 {
+  font-size: 25px;
+  color: var(--primary-dark);
+  margin-bottom: 5px;
+}
+
+.auth-card p {
+  color: var(--muted);
+}
+
+.auth-card form {
+  text-align: left;
+}
+
+#signup-btn {
+  background: #ede9fe;
+  color: var(--primary-dark);
+}
+
+#reset-btn {
+  background: transparent;
+  color: var(--primary-dark);
+}
+
+/* APPLICATION */
+
+#app-screen {
+  min-height: 100vh;
+}
+
+#sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 260px;
+  background: var(--sidebar);
+  color: white;
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  z-index: 100;
+}
+
+.brand {
+  text-align: center;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #ffffff20;
+}
+
+.brand .logo {
+  display: block;
+  width: 105px;
+  height: 105px;
+  margin: auto;
+  background: url("mascotte.png") center / contain no-repeat;
+  font-size: 0;
+}
+
+.brand h2 {
+  font-size: 17px;
+  margin: 8px 0 2px;
+}
+
+.brand p {
+  font-size: 12px;
+  color: #bcb4d0;
+  margin-bottom: 0;
+}
+
+#navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 18px 0;
+}
+
+#navigation button {
+  text-align: left;
+  background: transparent;
+  color: #ddd6ed;
+  font-size: 14px;
+  padding: 11px 13px;
+}
+
+#navigation button:hover {
+  background: #ffffff15;
+}
+
+#navigation button.active {
+  background: var(--primary-dark);
+  color: white;
+}
+
+#logout-btn {
+  margin-top: auto;
+  background: #ffffff12;
+  color: #fca5a5;
+}
+
+/* CONTENU PRINCIPAL */
+
+#main-content {
+  margin-left: 260px;
+  min-height: 100vh;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 18px 28px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  z-index: 50;
+}
+
+.topbar h1 {
+  font-size: 23px;
+  margin: 0;
+}
+
+#user-name {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+#menu-toggle {
+  display: none;
+}
+
+.page {
+  max-width: 1450px;
+  margin: auto;
+  padding: 28px;
+}
+
+.page > h2 {
+  font-size: 23px;
+}
+
+.page > form {
+  background: white;
+  border: 1px solid var(--border);
+  padding: 22px;
+  border-radius: 16px;
+  margin-bottom: 24px;
+}
+
+/* TABLEAU DE BORD */
+
+.welcome-card {
+  position: relative;
+  min-height: 190px;
+  padding: 35px 200px 35px 30px;
+  background: linear-gradient(120deg, #30204e, #7136b5);
+  color: white;
+  border-radius: 20px;
+  margin-bottom: 25px;
+  overflow: hidden;
+}
+
+.welcome-card::after {
+  content: "";
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  width: 180px;
+  height: 180px;
+  background: url("mascotte.png") bottom / contain no-repeat;
+}
+
+.welcome-card h2 {
+  font-size: 27px;
+  margin-bottom: 10px;
+}
+
+.welcome-card p {
+  color: #e9d5ff;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 30px;
+}
+
+.stat-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.stat-card span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.stat-card strong {
+  display: block;
+  color: var(--primary-dark);
+  font-size: 36px;
+  margin-top: 8px;
+}
+
+.evaluation-list {
+  display: grid;
+  gap: 12px;
+}
+
+.evaluation-list article {
+  background: white;
+  padding: 18px 22px;
+  border-radius: 12px;
+  border-left: 5px solid var(--primary);
+}
+
+.evaluation-list article:nth-child(2) {
+  border-color: #14b8a6;
+}
+
+.evaluation-list article:nth-child(3) {
+  border-color: #f59e0b;
+}
+
+.evaluation-list article:nth-child(4) {
+  border-color: #3b82f6;
+}
+
+.evaluation-list article:nth-child(5) {
+  border-color: #ec4899;
+}
+
+.evaluation-list article:nth-child(6) {
+  border-color: #22c55e;
+}
+
+.evaluation-list time {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.evaluation-list h3 {
+  font-size: 17px;
+  margin: 3px 0 0;
+}
+
+/* MODULES */
+
+.modules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px;
+  margin-bottom: 25px;
+}
+
+.module-card {
+  min-height: 125px;
+  text-align: left;
+  font-size: 18px;
+  background: #6d28d9;
+  padding: 22px;
+}
+
+.module-card:nth-child(2) {
+  background: #0f766e;
+}
+
+.module-card:nth-child(3) {
+  background: #b45309;
+}
+
+.module-card:nth-child(4) {
+  background: #1d4ed8;
+}
+
+.module-card:nth-child(5) {
+  background: #be185d;
+}
+
+.module-card:nth-child(6) {
+  background: #15803d;
+}
+
+.module-card:nth-child(7) {
+  background: #166534;
+}
+
+.module-card:nth-child(8) {
+  background: #1e40af;
+}
+
+.module-card:hover {
+  filter: brightness(1.12);
+  transform: translateY(-3px);
+}
+
+/* FICHES, NOTES ET DOCUMENTS */
+
+.item-card,
+.content-card,
+.message-card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+.item-card p,
+.message-card p {
+  white-space: pre-wrap;
+}
+
+#messages-list {
+  max-height: 500px;
+  overflow-y: auto;
+  margin-bottom: 20px;
+}
+
+#quiz-list,
+#excel-list,
+#exam-list,
+#challenge-list {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.quiz-option {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+  background: white;
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+}
+
+.quiz-option:hover {
+  background: #ede9fe;
+}
+
+.correct {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+}
+
+.incorrect {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+}
+
+/* ESPACE EXCEL */
+
+#excel-workspace {
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.formula-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #e8f3ec;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+#selected-cell {
+  min-width: 50px;
+  text-align: center;
+  font-weight: bold;
+  color: #166534;
+}
+
+#excel-formula {
+  flex: 1;
+  min-width: 0;
+  font-family: monospace;
+}
+
+#validate-formula {
+  background: #166534;
+}
+
+.spreadsheet-container {
+  overflow: auto;
+  max-height: 520px;
+}
+
+#excel-grid {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+}
+
+#excel-grid td,
+#excel-grid th {
+  border: 1px solid #d1d5db;
+  min-width: 100px;
+  height: 34px;
+  padding: 6px 10px;
+}
+
+#excel-grid th {
+  background: #e5e7eb;
+  text-align: center;
+  color: #374151;
+}
+
+#excel-grid td {
+  background: white;
+  cursor: pointer;
+}
+
+#excel-grid td.selected {
+  outline: 2px solid #15803d;
+  outline-offset: -2px;
+  background: #f0fdf4;
+}
+
+#excel-grid td.locked {
+  cursor: default;
+  background: #f3f4f6;
+}
+
+#excel-feedback,
+#quiz-feedback {
+  padding: 15px;
+  white-space: pre-wrap;
+}
+
+/* EXAMENS ET NOTIFICATIONS */
+
+#exam-timer {
+  font-size: 25px;
+  font-weight: bold;
+  color: var(--primary-dark);
+}
+
+#app-message,
+#auth-message {
+  color: var(--primary-dark);
+  overflow-wrap: anywhere;
+}
+
+#app-message:not(:empty) {
+  margin: 15px 28px;
+}
+
+footer {
+  padding: 25px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* TABLETTES ET TELEPHONES */
+
+@media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 800px) {
+  #sidebar {
+    transform: translateX(-100%);
+    transition: transform .25s ease;
+    box-shadow: 10px 0 30px #0003;
+  }
+
+  #sidebar.open {
+    transform: translateX(0);
+  }
+
+  #main-content {
+    margin-left: 0;
+  }
+
+  #menu-toggle {
+    display: block;
+    padding: 8px 13px;
+  }
+
+  .topbar {
+    padding: 14px;
+  }
+
+  .topbar h1 {
+    font-size: 18px;
+  }
+
+  .page {
+    padding: 16px;
+  }
+
+  .welcome-card {
+    padding: 24px 120px 24px 20px;
+  }
+
+  .welcome-card h2 {
+    font-size: 21px;
+  }
+
+  .welcome-card::after {
+    width: 115px;
+    height: 145px;
+    right: 3px;
+  }
+
+  .stat-card {
+    padding: 15px;
+  }
+
+  .stat-card strong {
+    font-size: 29px;
+  }
+
+  .formula-bar {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 420px) {
+  .auth-card {
+    padding: 22px;
+  }
+
+  .modules-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #user-name {
+    display: none;
+  }
+}
