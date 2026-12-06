@@ -13,3 +13,8 @@
 .illustrated-login #signup-btn{left:35%;top:83.25%;width:30%;height:2.5%;background:#faf4fc;color:#65208e;text-decoration:underline;border-radius:1cqw;font-size:max(12px,2cqw)}
 .illustrated-login #auth-message{position:absolute;z-index:2;left:8%;right:8%;top:51.5%;margin:0;text-align:center;background:#fff;color:#501779;border-radius:8px;font-size:14px;padding:8px;box-shadow:0 2px 10px #43206c33}.illustrated-login #auth-message:empty{display:none}
 .visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Formulaire adapté à l’illustration choisie */
+.illustrated-login .login-name-label,.illustrated-login .login-code-label{position:absolute;left:26.3%;width:48%;height:3.2%;display:flex;align-items:center;background:#f8f2fc;color:#59118a;font-size:2.8cqw;padding-left:.7cqw;line-height:1}
+.illustrated-login .login-name-label{top:53.4%}.illustrated-login .login-code-label{top:63.1%}
+.illustrated-login .group-access{position:absolute;left:26%;width:48%;top:80.1%;height:4%;display:flex;align-items:center;justify-content:center;background:#f9f2fc;color:#59118a;font-size:2.4cqw;font-weight:650;border-radius:1cqw}

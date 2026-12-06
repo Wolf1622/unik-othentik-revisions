@@ -16,14 +16,13 @@
     <div class="illustrated-login">
       <img class="login-art" src="connexion.webp" alt="UNIK &amp; OTHENTIK — Réviser ensemble, réussir ensemble">
       <form id="auth-form">
-        <label class="visually-hidden" for="email">Adresse e-mail</label>
-        <input id="email" type="email" autocomplete="email" required>
-        <label class="visually-hidden" for="password">Mot de passe</label>
-        <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+        <label class="login-name-label" for="email">Prénom</label>
+        <input id="email" type="text" autocomplete="username" required>
+        <label class="login-code-label" for="password">Code d’accès</label>
+        <input id="password" type="password" autocomplete="current-password" required>
         <button type="button" id="show-password" aria-label="Afficher le mot de passe" aria-pressed="false"></button>
         <button type="submit" class="art-submit" aria-label="Se connecter"></button>
-        <button type="button" id="reset-btn" aria-label="Mot de passe oublié ?"></button>
-        <button type="button" id="signup-btn">Créer un compte</button>
+        <div class="group-access">Accès réservé au groupe</div>
       </form>
       <p id="auth-message" role="status"></p>
     </div>
@@ -286,8 +285,8 @@
         <form id="profile-form">
           <label for="profile-name">Nom affiché</label>
           <input id="profile-name" required>
-          <label for="profile-email">Adresse e-mail</label>
-          <input id="profile-email" type="email" readonly>
+          <label for="profile-email">Prénom du compte</label>
+          <input id="profile-email" type="text" readonly>
           <button type="submit">Enregistrer mon profil</button>
         </form>
       </section>

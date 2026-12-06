@@ -1,4 +1,3 @@
-
 "use strict";
 
 const db = window.supabase.createClient(
@@ -90,48 +89,27 @@ function dateLabel(value) {
 
 // CONNEXION
 
+const members = {gloria:"Gloria", fabienne:"Fabienne", elphine:"Elphine", anais:"Anaïs", karine:"Karine", marceline:"Marceline", sandra:"Sandra", floriane:"Floriane"};
+function memberName(email) {
+  return members[email?.split("@")[0]] || "Membre";
+}
 $("auth-form").addEventListener("submit", async event => {
   event.preventDefault();
-
-  const { error } = await db.auth.signInWithPassword({
-    email: $("email").value.trim(),
-    password: $("password").value
-  });
-
-  $("auth-message").textContent =
-    error ? error.message : "Connexion réussie.";
-});
-
-$("signup-btn").addEventListener("click", async () => {
-  if (!$("auth-form").reportValidity()) return;
-
-  const { error } = await db.auth.signUp({
-    email: $("email").value.trim(),
-    password: $("password").value,
-    options: {
-      emailRedirectTo:
-        location.origin + location.pathname
-    }
-  });
-
-  $("auth-message").textContent = error
-    ? error.message
-    : "Compte créé. Vérifie ta boîte mail.";
-});
-
-$("reset-btn").addEventListener("click", async () => {
-  if (!$("email").reportValidity()) return;
-
-  const { error } = await db.auth.resetPasswordForEmail(
-    $("email").value.trim(),
-    {
-      redirectTo: location.origin + location.pathname
-    }
-  );
-
-  $("auth-message").textContent = error
-    ? error.message
-    : "Vérifie ta boîte mail.";
+  const name = $("email").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (!Object.hasOwn(members, name)) {
+    $("auth-message").textContent = "Prénom non reconnu.";
+    return;
+  }
+  try {
+    const { error } = await db.auth.signInWithPassword({
+      email: name + "@unik-othentik.example",
+      password: $("password").value
+    });
+    $("auth-message").textContent = error ? "Prénom ou code incorrect." : "";
+    if (!error) $("auth-form").reset();
+  } catch (error) {
+    $("auth-message").textContent = "Connexion impossible. Réessaie.";
+  }
 });
 
 $("logout-btn").addEventListener("click", () => {
@@ -157,8 +135,8 @@ async function startSession(session) {
     return;
   }
 
-  $("user-name").textContent = user.email;
-  $("profile-email").value = user.email;
+  $("user-name").textContent = memberName(user.email);
+  $("profile-email").value = memberName(user.email);
 
   const admin = await db.rpc("is_admin");
   $("admin-menu").hidden =
@@ -271,8 +249,8 @@ async function loadProfile() {
       .maybeSingle()
   );
 
-  $("profile-name").value = profile?.display_name || "";
-  $("profile-email").value = user.email;
+  $("profile-name").value = profile?.display_name || memberName(user.email);
+  $("profile-email").value = memberName(user.email);
 }
 
 bindForm("profile-form", async () => {
