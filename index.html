@@ -13,25 +13,19 @@
 
   <!-- CONNEXION -->
   <section id="auth-screen">
-    <div class="auth-card">
-      <div class="auth-art"><img class="group-logo" src="logo-groupe.png" alt="Logo UNIK &amp; OTHENTIK"><img class="wolf" src="mascotte.png" alt="Mascotte loup manga"></div>
-      <h1>UNIK &amp; OTHENTIK</h1>
-      <p>Réviser ensemble, réussir ensemble.</p>
-
+    <div class="illustrated-login">
+      <img class="login-art" src="connexion.webp" alt="UNIK &amp; OTHENTIK — Réviser ensemble, réussir ensemble">
       <form id="auth-form">
-        <label for="email">Adresse e-mail</label>
+        <label class="visually-hidden" for="email">Adresse e-mail</label>
         <input id="email" type="email" autocomplete="email" required>
-
-        <label for="password">Mot de passe</label>
-        <input id="password" type="password"
-          autocomplete="current-password" minlength="8" required>
-
-        <button type="submit">Se connecter</button>
+        <label class="visually-hidden" for="password">Mot de passe</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+        <button type="button" id="show-password" aria-label="Afficher le mot de passe" aria-pressed="false"></button>
+        <button type="submit" class="art-submit" aria-label="Se connecter"></button>
+        <button type="button" id="reset-btn" aria-label="Mot de passe oublié ?"></button>
         <button type="button" id="signup-btn">Créer un compte</button>
-        <button type="button" id="reset-btn">Mot de passe oublié ?</button>
       </form>
-
-      <p id="auth-message" role="status"></p><div class="study-ribbon">📚 Apprendre · Partager · Réussir 💜</div>
+      <p id="auth-message" role="status"></p>
     </div>
   </section>
 
@@ -315,5 +309,6 @@
 
     </main>
   </div>
+<script>document.getElementById('show-password').addEventListener('click',function(){const p=document.getElementById('password');const show=p.type==='password';p.type=show?'text':'password';this.setAttribute('aria-pressed',String(show));this.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe');});</script>
 </body>
 </html>
