@@ -384,19 +384,25 @@ bindForm("planning-form", async () => {
 // DISCUSSIONS
 
 async function loadDiscussions() {
+  const members = check(await db.rpc("get_group_members"));
+  const memberNames = new Map(
+    members.map(member => [member.id, member.display_name])
+  );
+
   const messages = check(
     await db.from("discussions")
       .select("*")
       .order("created_at", { ascending: false })
       .limit(100)
   );
-
   const container = clear("messages-list");
 
   messages.reverse().forEach(message => {
     const item = card(
       container,
-      message.user_id === user.id ? "Moi" : "Membre du groupe",
+message.user_id === user.id
+        ? "Moi"
+        : (memberNames.get(message.user_id) || "Membre du groupe"),
       message.message + "\n" + dateLabel(message.created_at)
     );
 
