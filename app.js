@@ -195,6 +195,7 @@ async function openPage(page) {
 
   const loaders = {
     dashboard: loadDashboard,
+    quiz: loadQuiz,
     sheets: loadSheets,
     notes: loadNotes,
     planning: loadPlanning,
@@ -212,7 +213,7 @@ async function openPage(page) {
     await loaders[page]();
   }
 
-  if (page === "quiz" || page === "excel") {
+  if (page === "excel") {
     notify("Module en cours de configuration.");
   }
 }
@@ -743,4 +744,69 @@ async function loadAdmin() {
   });
 
   await listPDFs("admin-documents", true);
+}
+
+// QUIZ INTERACTIFS
+let quizGeneration = 0;
+async function loadQuiz() {
+  const generation = ++quizGeneration;
+  const owner = user.id;
+  const active = () => user?.id === owner && currentPage === "quiz" && generation === quizGeneration;
+  const root = clear("quiz-content");
+  if ($("quiz-feedback")) $("quiz-feedback").replaceChildren();
+  root.textContent = "Chargement des questions…";
+  const questions = check(await db.from("quiz_questions").select("id,subject,question,options").order("created_at"));
+  if (!active()) return;
+  root.replaceChildren();
+  if (!questions.length) { root.textContent = "Aucune question disponible pour le moment."; return; }
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", "Module de formation");
+  for (const subject of [...new Set(questions.map(q => q.subject))]) {
+    const option = document.createElement("option"); option.value = subject; option.textContent = subject; select.append(option);
+  }
+  root.append(select);
+  const stage = document.createElement("div");
+  actionButton(root, "Commencer le quiz", () => {
+    if (!active()) return;
+    select.disabled = true;
+    root.querySelector("button").disabled = true;
+    const list = questions.filter(q => q.subject === select.value);
+    let index = 0, score = 0;
+    function render() {
+      if (!active()) return;
+      stage.replaceChildren();
+      if (index === list.length) {
+        const result = card(stage, "Quiz terminé !", `Score : ${score} / ${list.length}`);
+        actionButton(result, "Recommencer ou changer de module", loadQuiz);
+        return;
+      }
+      const q = list[index];
+      const item = card(stage, `Question ${index + 1} / ${list.length}`, q.question);
+      const choices = [];
+      q.options.forEach((option, i) => {
+        const label = document.createElement("label"); label.style.display = "block";
+        const input = document.createElement("input"); input.type = "radio"; input.name = "quiz-answer"; input.value = String(i);
+        label.append(input, document.createTextNode(" " + option)); item.append(label); choices.push(input);
+      });
+      const submit = document.createElement("button"); submit.type = "button"; submit.textContent = "Valider ma réponse"; item.append(submit);
+      const feedback = document.createElement("p"); feedback.setAttribute("role", "status"); item.append(feedback);
+      let locked = false;
+      submit.addEventListener("click", () => safe(async () => {
+        if (locked || !active()) return;
+        const chosen = choices.find(c => c.checked);
+        if (!chosen) { feedback.textContent = "Choisis une réponse."; return; }
+        locked = true; submit.disabled = true; choices.forEach(c => c.disabled = true);
+        let result;
+        try { result = check(await db.rpc("submit_quiz_answer", {p_question_id:q.id,p_selected_option:Number(chosen.value)})); }
+        catch (error) { if (active()) feedback.textContent = "Validation non confirmée. Quitte le quiz et réessaie si nécessaire."; throw error; }
+        if (!active()) return;
+        if (result.correct) score++;
+        feedback.textContent = (result.correct ? "✓ Bonne réponse !" : "✗ Réponse incorrecte.") + "\nBonne réponse : " + q.options[result.correct_option] + "\n" + (result.explanation || "");
+        feedback.style.whiteSpace = "pre-line";
+        actionButton(item, index + 1 === list.length ? "Voir mon score" : "Question suivante", () => { index++; render(); });
+      }));
+    }
+    render();
+  });
+  root.append(stage);
 }
