@@ -1,0 +1,762 @@
+
+"use strict";
+
+const db = window.supabase.createClient(
+  "https://gsvfpoxbumyigpkregwu.supabase.co",
+  "sb_publishable_PbHPO7O93E4y8U_-9uX1ag_tH-caDdM"
+);
+
+const $ = id => document.getElementById(id);
+let user = null;
+let currentPage = "dashboard";
+
+const titles = {
+  dashboard: "Tableau de bord",
+  modules: "Modules de formation",
+  sheets: "Fiches de révision",
+  quiz: "Quiz",
+  excel: "Exercices Excel",
+  exams: "Examens blancs",
+  challenges: "Défis",
+  leaderboard: "Classement",
+  notes: "Mon bloc-notes",
+  planning: "Mon planning",
+  discussions: "Discussions",
+  documents: "Documents PDF",
+  notifications: "Notifications",
+  profile: "Mon profil",
+  admin: "Administration"
+};
+
+function notify(message) {
+  $("app-message").textContent = message;
+}
+
+function check(result) {
+  if (result.error) throw result.error;
+  return result.data;
+}
+
+async function safe(action) {
+  try {
+    await action();
+  } catch (error) {
+    notify(error.message || "Une erreur est survenue.");
+  }
+}
+
+function bindForm(id, action) {
+  $(id).addEventListener("submit", event => {
+    event.preventDefault();
+    safe(action);
+  });
+}
+
+function card(container, title, content) {
+  const article = document.createElement("article");
+  article.className = "item-card";
+
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+
+  const paragraph = document.createElement("p");
+  paragraph.textContent = content;
+
+  article.append(heading, paragraph);
+  container.append(article);
+
+  return article;
+}
+
+function actionButton(container, label, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.addEventListener("click", () => safe(action));
+  container.append(button);
+}
+
+function clear(id) {
+  const container = $(id);
+  container.replaceChildren();
+  return container;
+}
+
+function dateLabel(value) {
+  return value
+    ? new Date(value).toLocaleString("fr-FR")
+    : "";
+}
+
+// CONNEXION
+
+$("auth-form").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const { error } = await db.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value
+  });
+
+  $("auth-message").textContent =
+    error ? error.message : "Connexion réussie.";
+});
+
+$("signup-btn").addEventListener("click", async () => {
+  if (!$("auth-form").reportValidity()) return;
+
+  const { error } = await db.auth.signUp({
+    email: $("email").value.trim(),
+    password: $("password").value,
+    options: {
+      emailRedirectTo:
+        location.origin + location.pathname
+    }
+  });
+
+  $("auth-message").textContent = error
+    ? error.message
+    : "Compte créé. Vérifie ta boîte mail.";
+});
+
+$("reset-btn").addEventListener("click", async () => {
+  if (!$("email").reportValidity()) return;
+
+  const { error } = await db.auth.resetPasswordForEmail(
+    $("email").value.trim(),
+    {
+      redirectTo: location.origin + location.pathname
+    }
+  );
+
+  $("auth-message").textContent = error
+    ? error.message
+    : "Vérifie ta boîte mail.";
+});
+
+$("logout-btn").addEventListener("click", () => {
+  safe(async () => check(await db.auth.signOut()));
+});
+
+async function startSession(session) {
+  user = session?.user || null;
+
+  $("auth-screen").hidden = !!user;
+  $("app-screen").hidden = !user;
+
+  if (!user) {
+    $("admin-menu").hidden = true;
+    document.querySelectorAll(".page form").forEach(
+      form => form.reset()
+    );
+    document.querySelectorAll(
+      '[id$="-list"], #quiz-content, #quiz-feedback, ' +
+      '#excel-grid, #excel-feedback, #module-content, ' +
+      '#pending-sheets, #admin-discussions, #admin-documents'
+    ).forEach(element => element.replaceChildren());
+    return;
+  }
+
+  $("user-name").textContent = user.email;
+  $("profile-email").value = user.email;
+
+  const admin = await db.rpc("is_admin");
+  $("admin-menu").hidden =
+    !!admin.error || admin.data !== true;
+
+  await openPage("dashboard");
+}
+
+db.auth.onAuthStateChange((event, session) => {
+  setTimeout(() => {
+    if (event === "PASSWORD_RECOVERY") {
+      const password = prompt(
+        "Choisis un nouveau mot de passe (8 caractères minimum)."
+      );
+
+      if (password && password.length >= 8) {
+        safe(async () => {
+          check(await db.auth.updateUser({ password }));
+          await startSession(session);
+          notify("Mot de passe modifié.");
+        });
+      } else {
+        safe(async () => check(await db.auth.signOut()));
+      }
+      return;
+    }
+
+    if (event === "INITIAL_SESSION" ||
+        event === "SIGNED_IN" ||
+        event === "SIGNED_OUT") {
+      safe(() => startSession(session));
+    }
+  }, 0);
+});
+
+// NAVIGATION
+
+async function openPage(page) {
+  if (!user) return;
+
+  currentPage = page;
+  notify("");
+
+  document.querySelectorAll(".page").forEach(section => {
+    section.hidden = section.id !== "page-" + page;
+  });
+
+  document.querySelectorAll("#navigation button").forEach(
+    button => button.classList.toggle(
+      "active", button.dataset.page === page
+    )
+  );
+
+  $("page-title").textContent = titles[page];
+  $("sidebar").classList.remove("open");
+
+  const loaders = {
+    dashboard: loadDashboard,
+    sheets: loadSheets,
+    notes: loadNotes,
+    planning: loadPlanning,
+    discussions: loadDiscussions,
+    profile: loadProfile,
+    notifications: loadNotifications,
+    leaderboard: loadLeaderboard,
+    documents: loadDocuments,
+    challenges: loadChallenges,
+    exams: loadExams,
+    admin: loadAdmin
+  };
+
+  if (loaders[page]) {
+    await loaders[page]();
+  }
+
+  if (page === "quiz" || page === "excel") {
+    notify("Module en cours de configuration.");
+  }
+}
+
+document.querySelectorAll("#navigation button").forEach(
+  button => button.addEventListener("click", () => {
+    safe(() => openPage(button.dataset.page));
+  })
+);
+
+$("menu-toggle").addEventListener("click", () => {
+  $("sidebar").classList.toggle("open");
+});
+
+// TABLEAU DE BORD
+
+async function loadDashboard() {
+  const data = check(await db.rpc("get_dashboard"));
+  const stats = Array.isArray(data) ? data[0] : data;
+
+  $("stat-quiz").textContent = stats?.quiz_completed ?? 0;
+  $("stat-excel").textContent = stats?.excel_completed ?? 0;
+  $("stat-exams").textContent = stats?.exams_completed ?? 0;
+  $("stat-points").textContent = stats?.challenge_points ?? 0;
+}
+
+// PROFIL
+
+async function loadProfile() {
+  const profile = check(
+    await db.from("profiles")
+      .select("display_name")
+      .eq("id", user.id)
+      .maybeSingle()
+  );
+
+  $("profile-name").value = profile?.display_name || "";
+  $("profile-email").value = user.email;
+}
+
+bindForm("profile-form", async () => {
+  check(await db.from("profiles").upsert({
+    id: user.id,
+    display_name: $("profile-name").value.trim()
+  }));
+
+  $("user-name").textContent = $("profile-name").value;
+  notify("Profil enregistré.");
+});
+
+// BLOC-NOTES
+
+async function loadNotes() {
+  const notes = check(
+    await db.from("personal_notes")
+      .select("*")
+      .order("created_at", { ascending: false })
+  );
+
+  const container = clear("notes-list");
+
+  if (!notes.length) {
+    container.textContent = "Aucune note pour le moment.";
+  }
+
+  notes.forEach(note => {
+    const item = card(container, note.title, note.content);
+
+    actionButton(item, "Modifier", () => {
+      $("note-title").value = note.title;
+      $("note-content").value = note.content;
+      $("note-form").dataset.editId = note.id;
+      $("note-title").focus();
+    });
+
+    actionButton(item, "Supprimer", async () => {
+      if (!confirm("Supprimer cette note ?")) return;
+
+      check(await db.from("personal_notes")
+        .delete().eq("id", note.id));
+
+      await loadNotes();
+    });
+  });
+}
+
+bindForm("note-form", async () => {
+  const values = {
+    title: $("note-title").value.trim(),
+    content: $("note-content").value
+  };
+
+  const id = $("note-form").dataset.editId;
+
+  if (id) {
+    check(await db.from("personal_notes")
+      .update(values).eq("id", id));
+  } else {
+    check(await db.from("personal_notes").insert(values));
+  }
+
+  delete $("note-form").dataset.editId;
+  $("note-form").reset();
+  await loadNotes();
+  notify("Note enregistrée.");
+});
+
+// PLANNING
+
+async function loadPlanning() {
+  const events = check(
+    await db.from("personal_planning")
+      .select("*")
+      .order("planned_date")
+      .order("planned_time")
+  );
+
+  const container = clear("planning-list");
+
+  if (!events.length) {
+    container.textContent = "Aucune activité prévue.";
+  }
+
+  events.forEach(event => {
+    const item = card(
+      container,
+      (event.completed ? "✓ " : "") + event.title,
+      event.planned_date + " " +
+      (event.planned_time || "") + "\n" +
+      (event.description || "")
+    );
+
+    actionButton(
+      item,
+      event.completed ? "À refaire" : "Terminé",
+      async () => {
+        check(await db.from("personal_planning")
+          .update({ completed: !event.completed })
+          .eq("id", event.id));
+
+        await loadPlanning();
+      }
+    );
+
+    actionButton(item, "Supprimer", async () => {
+      if (!confirm("Supprimer cette activité ?")) return;
+
+      check(await db.from("personal_planning")
+        .delete().eq("id", event.id));
+
+      await loadPlanning();
+    });
+  });
+}
+
+bindForm("planning-form", async () => {
+  check(await db.from("personal_planning").insert({
+    title: $("planning-title").value.trim(),
+    planned_date: $("planning-date").value,
+    planned_time: $("planning-time").value || null,
+    description: $("planning-description").value
+  }));
+
+  $("planning-form").reset();
+  await loadPlanning();
+  notify("Activité ajoutée.");
+});
+
+// DISCUSSIONS
+
+async function loadDiscussions() {
+  const messages = check(
+    await db.from("discussions")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100)
+  );
+
+  const container = clear("messages-list");
+
+  messages.reverse().forEach(message => {
+    const item = card(
+      container,
+      message.user_id === user.id ? "Moi" : "Membre du groupe",
+      message.message + "\n" + dateLabel(message.created_at)
+    );
+
+    if (message.user_id === user.id) {
+      actionButton(item, "Supprimer", async () => {
+        if (!confirm("Supprimer ce message ?")) return;
+
+        check(await db.from("discussions")
+          .delete().eq("id", message.id));
+
+        await loadDiscussions();
+      });
+    }
+  });
+
+  container.scrollTop = container.scrollHeight;
+}
+
+bindForm("message-form", async () => {
+  const message = $("message-content").value.trim();
+  if (!message) return;
+
+  check(await db.from("discussions").insert({ message }));
+
+  $("message-form").reset();
+  await loadDiscussions();
+});
+
+// FICHES DE REVISION
+
+async function loadSheets(subject = null) {
+  let query = db.from("revision_sheets")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (subject) query = query.eq("subject", subject);
+
+  const sheets = check(await query);
+  const container = clear(
+    subject ? "module-content" : "sheets-list"
+  );
+
+  if (!sheets.length) {
+    container.textContent = "Aucune fiche disponible.";
+  }
+
+  sheets.forEach(sheet => {
+    card(
+      container,
+      sheet.title,
+      sheet.subject + "\n" +
+      (sheet.approved ? "" : "En attente de validation\n") +
+      sheet.content
+    );
+  });
+}
+
+bindForm("sheet-form", async () => {
+  check(await db.from("revision_sheets").insert({
+    title: $("sheet-title").value.trim(),
+    subject: $("sheet-subject").value.trim(),
+    content: $("sheet-content").value
+  }));
+
+  $("sheet-form").reset();
+  await loadSheets();
+  notify("Fiche envoyée pour validation.");
+});
+
+document.querySelectorAll(".module-card").forEach(button => {
+  button.addEventListener("click", () => {
+    safe(() => loadSheets(button.dataset.subject));
+  });
+});
+
+// NOTIFICATIONS
+
+async function loadNotifications() {
+  const notifications = check(
+    await db.from("notifications")
+      .select("*")
+      .order("scheduled_at")
+  );
+
+  const container = clear("notifications-list");
+
+  notifications.forEach(notification => {
+    const item = card(
+      container,
+      notification.title,
+      notification.message + "\n" +
+      dateLabel(notification.scheduled_at)
+    );
+
+    if (!notification.is_read) {
+      actionButton(item, "Marquer comme lu", async () => {
+        check(await db.from("notifications")
+          .update({ is_read: true })
+          .eq("id", notification.id));
+
+        await loadNotifications();
+      });
+    }
+
+    actionButton(item, "Supprimer", async () => {
+      check(await db.from("notifications")
+        .delete().eq("id", notification.id));
+
+      await loadNotifications();
+    });
+  });
+}
+
+bindForm("reminder-form", async () => {
+  check(await db.from("notifications").insert({
+    title: $("reminder-title").value.trim(),
+    message: $("reminder-message").value,
+    scheduled_at: new Date(
+      $("reminder-date").value
+    ).toISOString()
+  }));
+
+  $("reminder-form").reset();
+  await loadNotifications();
+  notify("Rappel enregistré.");
+});
+
+// CLASSEMENT
+
+async function loadLeaderboard() {
+  const preference = check(
+    await db.from("leaderboard_preferences")
+      .select("*")
+      .eq("user_id", user.id)
+      .maybeSingle()
+  );
+
+  $("leaderboard-name").value =
+    preference?.display_name || "";
+
+  $("leaderboard-optin").checked =
+    preference?.show_in_leaderboard || false;
+
+  const ranking = check(await db.rpc("get_leaderboard"));
+  const container = clear("leaderboard-list");
+
+  (ranking || []).forEach(member => {
+    card(
+      container,
+      "#" + member.ranking + " — " + member.display_name,
+      member.total_points + " points"
+    );
+  });
+}
+
+bindForm("leaderboard-form", async () => {
+  check(await db.from("leaderboard_preferences").upsert({
+    user_id: user.id,
+    display_name: $("leaderboard-name").value.trim(),
+    show_in_leaderboard: $("leaderboard-optin").checked
+  }));
+
+  await loadLeaderboard();
+  notify("Préférences enregistrées.");
+});
+
+// DOCUMENTS PDF
+
+const bucket = db.storage.from("revision-pdf");
+
+async function listPDFs(containerId, admin = false) {
+  const container = clear(containerId);
+  const folders = check(await bucket.list("", { limit: 100 }));
+
+  for (const folder of folders) {
+    if (folder.id) continue;
+
+    const files = check(
+      await bucket.list(folder.name, { limit: 100 })
+    );
+
+    for (const file of files) {
+      if (!file.id) continue;
+
+      const path = folder.name + "/" + file.name;
+      const item = card(container, file.name, "Document PDF");
+
+      actionButton(item, "Ouvrir", async () => {
+        const data = check(
+          await bucket.createSignedUrl(path, 60)
+        );
+
+        location.assign(data.signedUrl);
+      });
+
+      if (admin || folder.name === user.id) {
+        actionButton(item, "Supprimer", async () => {
+          if (!confirm("Supprimer ce PDF ?")) return;
+
+          check(await bucket.remove([path]));
+          await listPDFs(containerId, admin);
+        });
+      }
+    }
+  }
+}
+
+async function loadDocuments() {
+  await listPDFs("documents-list");
+}
+
+bindForm("pdf-form", async () => {
+  const file = $("pdf-file").files[0];
+
+  if (!file || file.type !== "application/pdf") {
+    throw new Error("Choisis un fichier PDF.");
+  }
+
+  if (file.size > 10485760) {
+    throw new Error("Le PDF ne doit pas dépasser 10 Mo.");
+  }
+
+  const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = user.id + "/" + Date.now() + "-" + name;
+
+  check(await bucket.upload(path, file, {
+    contentType: "application/pdf",
+    upsert: false
+  }));
+
+  $("pdf-form").reset();
+  await loadDocuments();
+  notify("Document partagé.");
+});
+
+// DEFIS
+
+async function loadChallenges() {
+  const challenges = check(
+    await db.from("challenges").select("*")
+  );
+
+  const container = clear("challenge-list");
+
+  if (!challenges.length) {
+    container.textContent = "Aucun défi disponible.";
+  }
+
+  challenges.forEach(challenge => {
+    card(
+      container,
+      challenge.title,
+      challenge.description + "\n" +
+      challenge.points + " points possibles"
+    );
+  });
+}
+
+// EXAMENS BLANCS
+
+async function loadExams() {
+  const exams = check(
+    await db.from("mock_exams").select("*")
+  );
+
+  const container = clear("exam-list");
+
+  if (!exams.length) {
+    container.textContent = "Aucun examen disponible.";
+  }
+
+  exams.forEach(exam => {
+    const item = card(
+      container,
+      exam.title,
+      exam.subject + " — " + exam.duration_minutes + " min"
+    );
+
+    actionButton(item, "Consulter le sujet", () => {
+      const content = clear("exam-content");
+      card(content, exam.title, exam.instructions || "");
+    });
+  });
+}
+
+// ADMINISTRATION
+
+async function loadAdmin() {
+  const admin = check(await db.rpc("is_admin"));
+
+  if (admin !== true) {
+    await openPage("dashboard");
+    return;
+  }
+
+  const sheets = check(
+    await db.from("revision_sheets")
+      .select("*").eq("approved", false)
+  );
+
+  const container = clear("pending-sheets");
+
+  sheets.forEach(sheet => {
+    const item = card(container, sheet.title, sheet.content);
+
+    actionButton(item, "Approuver", async () => {
+      check(await db.from("revision_sheets")
+        .update({ approved: true })
+        .eq("id", sheet.id));
+
+      await loadAdmin();
+    });
+  });
+
+  const messages = check(
+    await db.from("discussions").select("*")
+      .order("created_at", { ascending: false })
+      .limit(100)
+  );
+
+  const discussions = clear("admin-discussions");
+
+  messages.forEach(message => {
+    const item = card(
+      discussions,
+      dateLabel(message.created_at),
+      message.message
+    );
+
+    actionButton(item, "Supprimer", async () => {
+      if (!confirm("Supprimer ce message ?")) return;
+
+      check(await db.from("discussions")
+        .delete().eq("id", message.id));
+
+      await loadAdmin();
+    });
+  });
+
+  await listPDFs("admin-documents", true);
+}
