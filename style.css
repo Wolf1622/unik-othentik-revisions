@@ -18,3 +18,11 @@
 .illustrated-login .login-name-label,.illustrated-login .login-code-label{position:absolute;left:26.3%;width:48%;height:3.2%;display:flex;align-items:center;background:#f8f2fc;color:#59118a;font-size:2.8cqw;padding-left:.7cqw;line-height:1}
 .illustrated-login .login-name-label{top:53.4%}.illustrated-login .login-code-label{top:63.1%}
 .illustrated-login .group-access{position:absolute;left:26%;width:48%;top:80.1%;height:4%;display:flex;align-items:center;justify-content:center;background:#f9f2fc;color:#59118a;font-size:2.4cqw;font-weight:650;border-radius:1cqw}
+#sidebar .brand-logo {
+    width: 120px;
+    height: 120px;
+    object-fit: contain;
+    border-radius: 50%;
+    display: block;
+    margin: 0 auto;
+}
