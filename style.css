@@ -48,3 +48,5 @@
   background: #eee8fa;
   border-color: #8960c8;
 }
+
+#exam-timer:not(:empty){position:sticky;top:0;z-index:2;background:#493078;color:white;padding:14px;border-radius:12px;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums} #exam-content label{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #dcd5eb;border-radius:12px;margin:8px 0;cursor:pointer} #exam-content input[type=radio]{width:18px!important;height:18px;flex-shrink:0;accent-color:#6542b5} #exam-content label:has(input:checked){background:#eee8fa} #exam-history-panel{margin-top:24px}

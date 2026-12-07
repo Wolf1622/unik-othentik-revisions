@@ -117,6 +117,7 @@ $("logout-btn").addEventListener("click", () => {
 });
 
 async function startSession(session) {
+  if (user?.id !== session?.user?.id) { resetExam(); $("exam-list").hidden=false; $("exam-history-panel").hidden=false; $("admin-exam-details").replaceChildren(); $("admin-exams").replaceChildren(); }
   user = session?.user || null;
 
   $("auth-screen").hidden = !!user;
@@ -661,29 +662,136 @@ async function loadChallenges() {
 
 // EXAMENS BLANCS
 
+let examRun = null, examGeneration = 0;
+function resetExam() {
+  examGeneration++;
+  if (examRun) { clearInterval(examRun.timer); examRun = null; }
+  $('exam-timer').textContent = '';
+  $('exam-content').replaceChildren();
+}
+const examStatus = s => ({in_progress:'En cours',submitted:'En attente de correction',expired:'Temps écoulé',graded:'Corrigé'}[s] || s);
 async function loadExams() {
-  const exams = check(
-    await db.from("mock_exams").select("*")
-  );
-
-  const container = clear("exam-list");
-
-  if (!exams.length) {
-    container.textContent = "Aucun examen disponible.";
-  }
-
-  exams.forEach(exam => {
-    const item = card(
-      container,
-      exam.title,
-      exam.subject + " — " + exam.duration_minutes + " min"
-    );
-
-    actionButton(item, "Consulter le sujet", () => {
-      const content = clear("exam-content");
-      card(content, exam.title, exam.instructions || "");
+  if (examRun && examRun.owner === user.id) return;
+  const owner = user.id, gen = ++examGeneration;
+  const [exams, history] = await Promise.all([
+    db.from('mock_exams').select('*').eq('published',true).order('created_at'),
+    db.rpc('get_mock_exam_history')
+  ]).then(rs=>rs.map(check));
+  if(user?.id!==owner || gen!==examGeneration) return;
+  const root=clear('exam-list'), hist=clear('exam-history');
+  if(!exams.length) root.textContent='Aucun examen disponible.';
+  for(const e of exams){
+    const item=card(root,e.title,`${e.subject} — ${e.duration_minutes} min\n${e.instructions||''}`);
+    actionButton(item,history.some(h=>h.exam_id===e.id&&h.status==='in_progress')?'Reprendre':'Commencer',async()=>{
+      if(examRun) return;
+      if(!confirm('Commencer ou reprendre cet examen ? Le temps continue même si tu quittes la page.')) return;
+      await beginExam(e.id);
     });
-  });
+  }
+  if(!history.length) hist.textContent='Aucune tentative.';
+  for(const h of history){
+    const item=card(hist,h.title,`${dateLabel(h.started_at)} — ${examStatus(h.status)}${h.score==null?'':` — ${h.score}/20`}`);
+    actionButton(item,h.status==='in_progress'?'Reprendre':'Voir le corrigé',()=>h.status==='in_progress'?beginExam(h.exam_id):showExamCorrection(h.attempt_id,h.status,h.score));
+  }
+}
+let examStarting=false;
+async function beginExam(id){
+  if(examStarting||examRun) return;
+  examStarting=true;
+  const owner=user.id, gen=++examGeneration;
+  try{
+    const a=check(await db.rpc('start_mock_exam',{p_exam_id:id}));
+    const attempt=Array.isArray(a)?a[0]:a;
+    const questions=check(await db.from('mock_exam_questions').select('*').eq('exam_id',id).order('position'));
+    if(user?.id!==owner||gen!==examGeneration) return;
+    const run={owner,attempt,questions,queue:Promise.resolve(),pending:new Map(),busy:false,failed:false};
+    examRun=run;
+    const root=clear('exam-content'); $('exam-list').hidden=true; $('exam-history-panel').hidden=true;
+    const status=document.createElement('p'); status.setAttribute('role','status'); root.append(status);
+    const controls=[];
+    function save(q,value){
+      if(examRun!==run||run.busy) return;
+      run.pending.set(q.id,value); status.textContent='Enregistrement…';
+      run.queue=run.queue.then(async()=>{
+        if(examRun!==run||user?.id!==owner) return;
+        try{check(await db.rpc('save_mock_exam_answer',{p_attempt_id:attempt.id,p_question_id:q.id,p_answer:value}));
+          if(run.pending.get(q.id)===value) run.pending.delete(q.id);
+          status.textContent=run.pending.size?'Enregistrement…':'Réponses enregistrées ✓';
+        }catch(e){status.textContent='Réponse non enregistrée : '+e.message;}
+      });
+    }
+    for(const q of questions){
+      const item=card(root,`Question ${q.position} — ${q.points} pt(s)`,q.question);
+      if(q.question_type==='qcm') q.options.forEach((opt,i)=>{
+        const label=document.createElement('label'), input=document.createElement('input'); input.type='radio';input.name='exam-'+q.id;input.checked=attempt.answers?.[q.id]===i;
+        input.addEventListener('change',()=>save(q,i)); label.append(input,document.createTextNode(String(opt)));item.append(label);controls.push(input);
+      }); else {
+        const input=document.createElement('textarea');input.maxLength=20000;input.value=attempt.answers?.[q.id]||'';input.setAttribute('aria-label',q.question);
+        let delay;input.addEventListener('input',()=>{clearTimeout(delay);delay=setTimeout(()=>save(q,input.value),350);});
+        input.addEventListener('change',()=>{clearTimeout(delay);save(q,input.value);});item.append(input);controls.push(input);
+        q.flush=()=>{clearTimeout(delay);save(q,input.value);};
+      }
+    }
+    const submit=document.createElement('button');submit.textContent='Remettre mon examen';root.append(submit);
+    async function finish(expired=false){
+      if(run.busy||examRun!==run) return;
+      if(!expired){if(!confirm('Remettre définitivement cet examen ?')) return;questions.forEach(q=>q.flush?.());}
+      run.busy=true;controls.forEach(c=>c.disabled=true);submit.disabled=true;
+      await run.queue;
+      if(examRun!==run||user?.id!==owner) return;
+      if(!expired&&run.pending.size){run.busy=false;controls.forEach(c=>c.disabled=false);submit.disabled=false;status.textContent='Certaines réponses ne sont pas enregistrées. Modifie-les et réessaie.';return;}
+      try{
+        const result=check(await db.rpc('submit_mock_exam',{p_attempt_id:attempt.id}));
+        if(examRun!==run) return;
+        resetExam();$('exam-list').hidden=false;$('exam-history-panel').hidden=false;
+        await loadExams();await showExamCorrection(attempt.id,result.status,result.score);
+      }catch(e){run.busy=false;submit.disabled=false;status.textContent='Remise non confirmée : '+e.message; if(!expired)controls.forEach(c=>c.disabled=false);}
+    }
+    submit.onclick=()=>safe(()=>finish(Date.now()>=Date.parse(attempt.deadline_at)));
+    function tick(){
+      const seconds=Math.max(0,Math.ceil((Date.parse(attempt.deadline_at)-Date.now())/1000));
+      $('exam-timer').textContent=`⏱ ${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`;
+      if(!seconds){clearInterval(run.timer);safe(()=>finish(true));}
+    }
+    run.timer=setInterval(tick,1000);tick();
+  }finally{examStarting=false;}
+}
+async function showExamCorrection(id,status,score){
+  if(examRun)return;
+  const owner=user.id,gen=++examGeneration;
+  const rows=check(await db.rpc('get_mock_exam_correction',{p_attempt_id:id}));
+  const grades=status==='graded'?check(await db.rpc('get_mock_exam_grades',{p_attempt_id:id})):[];
+  if(user?.id!==owner||gen!==examGeneration)return;
+  const root=clear('exam-content');card(root,'Corrigé',score==null?'Note finale en attente de correction.':`Note : ${score}/20`);
+  for(const q of rows){
+    const answer=q.question_type==='qcm'?q.options[q.user_answer] : q.user_answer;
+    const expected=q.question_type==='qcm'?q.options[q.correct_option]:q.expected_answer;
+    const g=grades.find(g=>g.question_id===q.question_id);
+    card(root,q.question,`Ta réponse : ${answer??'Sans réponse'}\nRéponse attendue : ${expected??''}\n${q.explanation||''}\n${q.grading_criteria||''}${g?`\nPoints : ${g.points_awarded}/${g.max_points}\n${g.feedback}`:q.question_type==='qcm'?`\n${q.correct?'Bonne réponse':'Réponse incorrecte'}`:''}`);
+  }
+  if(currentPage==='exams')root.scrollIntoView({block:'start'});
+}
+async function loadExamAdmin(){
+  const owner=user.id;
+  const rows=check(await db.rpc('get_pending_mock_exams'));
+  if(user?.id!==owner||currentPage!=='admin')return;
+  const root=clear('admin-exams');if(!rows.length)root.textContent='Aucun examen à corriger.';
+  for(const a of rows){
+    const item=card(root,a.display_name+' — '+a.title,`${a.remaining_questions}/${a.total_open_questions} à corriger`);
+    actionButton(item,'Corriger',async()=>{
+      const qs=check(await db.rpc('get_mock_exam_grading_details',{p_attempt_id:a.attempt_id}));
+      if(user?.id!==owner||currentPage!=='admin')return;
+      const panel=clear('admin-exam-details');
+      card(panel,a.display_name,a.title);
+      for(const q of qs){
+        const c=card(panel,q.question,`Réponse : ${q.user_answer??'Sans réponse'}\nAttendu : ${q.expected_answer||''}\n${q.grading_criteria||''}\nBarème : ${q.max_points}`);
+        const form=document.createElement('form'),points=document.createElement('input'),feedback=document.createElement('textarea'),btn=document.createElement('button'),msg=document.createElement('p');
+        points.type='number';points.min=0;points.max=q.max_points;points.step='any';points.required=true;points.value=q.points_awarded??'';points.setAttribute('aria-label','Points attribués');feedback.placeholder='Commentaire';feedback.value=q.feedback||'';btn.textContent='Enregistrer les points';form.append(points,feedback,btn,msg);c.append(form);
+        form.onsubmit=e=>{e.preventDefault();safe(async()=>{if(user?.id!==owner)return;check(await db.rpc('grade_mock_exam_answer',{p_attempt_id:a.attempt_id,p_question_id:q.question_id,p_points:Number(points.value),p_feedback:feedback.value}));msg.textContent='Points enregistrés ✓';});};
+      }
+      actionButton(panel,'Valider la note finale',async()=>{if(user?.id!==owner||!confirm('Valider définitivement la note ?'))return;const score=check(await db.rpc('finalize_mock_exam_grade',{p_attempt_id:a.attempt_id}));panel.replaceChildren();notify('Note finale : '+score+'/20');await loadExamAdmin();});
+    });
+  }
 }
 
 // ADMINISTRATION
@@ -740,6 +848,7 @@ async function loadAdmin() {
     });
   });
 
+  await loadExamAdmin();
   await listPDFs("admin-documents", true);
 }
 
