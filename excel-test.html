@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UNIK & OTHENTIK - Excel</title>
+
+  <link rel="stylesheet"
+    href="https://unpkg.com/@univerjs/preset-sheets-core/lib/index.css">
+
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+    }
+    header {
+      background: #59429b;
+      color: white;
+      padding: 15px 20px;
+    }
+    header h2 { margin: 0 0 5px; }
+    header a { color: white; }
+    #app {
+      height: calc(100dvh - 90px);
+      width: 100%;
+    }
+    #status { padding: 10px; }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h2>UNIK & OTHENTIK — Tableur</h2>
+    <a href="./index.html">Retour aux révisions</a>
+  </header>
+
+  <div id="status">Chargement du tableur...</div>
+  <div id="app"></div>
+
+  <script type="module">
+    try {
+      const { createUniver, LocaleType, mergeLocales } =
+        await import("https://esm.sh/@univerjs/presets");
+
+      const { UniverSheetsCorePreset } =
+        await import("https://esm.sh/@univerjs/preset-sheets-core");
+
+      const { default: frFR } =
+        await import("https://esm.sh/@univerjs/preset-sheets-core/locales/fr-FR");
+
+      const { univerAPI } = createUniver({
+        locale: LocaleType.FR_FR,
+        locales: {
+          [LocaleType.FR_FR]: mergeLocales(frFR)
+        },
+        presets: [
+          UniverSheetsCorePreset({
+            container: "app"
+          })
+        ]
+      });
+
+      univerAPI.createWorkbook({
+        name: "Classeur de révision"
+      });
+
+      window.univerAPI = univerAPI;
+      document.getElementById("status").hidden = true;
+
+    } catch (error) {
+      document.getElementById("status").textContent =
+        "Erreur de chargement : " + error.message;
+      console.error(error);
+    }
+  </script>
+</body>
+</html>
