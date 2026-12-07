@@ -123,14 +123,13 @@ async function startSession(session) {
   $("app-screen").hidden = !user;
 
   if (!user) {
-    resetExcel();
     $("admin-menu").hidden = true;
     document.querySelectorAll(".page form").forEach(
       form => form.reset()
     );
     document.querySelectorAll(
       '[id$="-list"], #quiz-content, #quiz-feedback, ' +
-      '#excel-grid, #excel-feedback, #module-content, ' +
+      '#module-content, ' +
       '#pending-sheets, #admin-discussions, #admin-documents'
     ).forEach(element => element.replaceChildren());
     return;
@@ -197,7 +196,6 @@ async function openPage(page) {
   const loaders = {
     dashboard: loadDashboard,
     quiz: loadQuiz,
-    excel: loadExcel,
     sheets: loadSheets,
     notes: loadNotes,
     planning: loadPlanning,
@@ -235,7 +233,6 @@ async function loadDashboard() {
   const stats = Array.isArray(data) ? data[0] : data;
 
   $("stat-quiz").textContent = stats?.quiz_completed ?? 0;
-  $("stat-excel").textContent = stats?.excel_completed ?? 0;
   $("stat-exams").textContent = stats?.exams_completed ?? 0;
   $("stat-points").textContent = stats?.challenge_points ?? 0;
 }
@@ -748,7 +745,7 @@ async function loadAdmin() {
 
 // QUIZ INTERACTIFS
 let quizGeneration = 0;
-async function loadQuiz() {
+async function loadQuiz(preferredSubject = null) {
   const generation = ++quizGeneration;
   const owner = user.id;
   const active = () => user?.id === owner && currentPage === "quiz" && generation === quizGeneration;
@@ -763,6 +760,10 @@ async function loadQuiz() {
   select.setAttribute("aria-label", "Module de formation");
   for (const subject of [...new Set(questions.map(q => q.subject))]) {
     const option = document.createElement("option"); option.value = subject; option.textContent = subject; select.append(option);
+  }
+  if (preferredSubject) {
+    if (![...select.options].some(option => option.value === preferredSubject)) { root.textContent = "Aucun quiz Excel disponible pour le moment."; return; }
+    select.value = preferredSubject;
   }
   root.append(select);
   const stage = document.createElement("div");
@@ -812,132 +813,8 @@ async function loadQuiz() {
 }
 
 
-// EXCEL INTERACTIF
-let excelGeneration = 0;
-let excelState = null;
-function resetExcel() {
-  excelGeneration++;
-  excelState = null;
-  $("excel-workspace").hidden = true;
-  $("excel-formula").value = "";
-  $("selected-cell").textContent = "—";
-  clear("excel-instructions");
-  clear("excel-feedback");
-  clear("excel-grid");
-}
-async function loadExcel() {
-  resetExcel();
-  const generation = excelGeneration, owner = user.id;
-  const root = clear("excel-list");
-  root.textContent = "Chargement…";
-  const exercises = check(await db.from("excel_exercises").select("id,title,instructions,spreadsheet,difficulty").eq("published", true).order("title"));
-  if (generation !== excelGeneration || user?.id !== owner || currentPage !== "excel") return;
-  root.replaceChildren();
-  if (!exercises.length) root.textContent = "Aucun exercice disponible.";
-  for (const exercise of exercises) {
-    const item = card(root, exercise.title, "Niveau : " + exercise.difficulty);
-    actionButton(item, "Commencer / recommencer", () => {
-      if (user?.id !== owner || currentPage !== "excel") return;
-      if (excelState?.busy) return;
-      startExcel(exercise);
-    });
-  }
-}
-function startExcel(exercise) {
-  resetExcel();
-  const sheet = exercise.spreadsheet;
-  if (!Array.isArray(sheet?.columns) || !Array.isArray(sheet?.rows) || !Array.isArray(sheet?.editable_cells)) throw new Error("Format du tableau invalide.");
-  const state = excelState = {exercise, owner:user.id, selected:null, answers:new Map(), drafts:new Map(), buttons:new Map(), cells:new Map(), busy:false};
-  $("excel-instructions").textContent = exercise.instructions;
-  $("excel-workspace").hidden = false;
-  const table = $("excel-grid");
-  const head = table.createTHead().insertRow();
-  const corner = document.createElement("th"); head.append(corner);
-  for (const col of sheet.columns) { const th = document.createElement("th"); th.scope="col"; th.textContent=col; head.append(th); }
-  const body = table.createTBody();
-  sheet.rows.forEach((row,i) => {
-    const tr = body.insertRow();
-    const th = document.createElement("th"); th.scope="row"; th.textContent=String(i+1); tr.append(th);
-    sheet.columns.forEach((col,j) => {
-      const td = tr.insertCell(), address = col + (i+1);
-      td.dataset.address = address; state.cells.set(address,td);
-      if (sheet.editable_cells.includes(address)) {
-        const b = document.createElement("button"); b.type="button"; b.className="excel-cell"; b.textContent="?"; b.setAttribute("aria-label", "Cellule " + address); td.append(b); state.buttons.set(address,b);
-        b.addEventListener("click", () => { if (!excelPicking()) selectExcelCell(address); });
-      } else td.textContent = row[j] ?? "";
-      td.addEventListener("pointerdown", e => beginExcelReference(e,address));
-      td.addEventListener("pointerenter", () => extendExcelReference(address));
-    });
-  });
-  selectExcelCell(sheet.editable_cells[0]);
-}
-function selectExcelCell(address) {
-  const s = excelState;
-  if (!s || s.busy || !s.buttons.has(address)) return;
-  if (s.selected && !s.answers.has(s.selected)) s.drafts.set(s.selected,$("excel-formula").value);
-  s.selected = address;
-  for(const td of s.cells.values()) td.classList.remove("excel-reference");
-  const answer = s.answers.get(address);
-  $("selected-cell").textContent = address;
-  $("excel-formula").value = answer?.formula ?? s.drafts.get(address) ?? "";
-  $("excel-formula").disabled = !!answer;
-  $("validate-formula").disabled = !!answer;
-  for (const [key,b] of s.buttons) b.classList.toggle("excel-selected", key===address);
-  $("excel-feedback").textContent = answer?.feedback ?? "Tape = puis clique sur les cellules à utiliser. Tu peux aussi sélectionner une plage.";
-  if (!answer) $("excel-formula").focus();
-}
-async function validateExcel() {
-  const s = excelState;
-  if (!s || s.busy || !s.selected || s.answers.has(s.selected)) return;
-  const address = s.selected, formula = $("excel-formula").value.trim();
-  if (!formula.startsWith("=") || formula.length<2) { $("excel-feedback").textContent="Saisis une formule commençant par =."; return; }
-  s.busy=true; $("validate-formula").disabled=true; $("excel-formula").disabled=true;
-  const active=()=>excelState===s && user?.id===s.owner && currentPage==="excel";
-  try {
-    const result=check(await db.rpc("submit_excel_formula",{p_exercise_id:s.exercise.id,p_target_cell:address,p_formula:formula}));
-    if (!active()) return;
-    const feedback=(result.correct?"✓ Bonne réponse !":"✗ Réponse incorrecte.")+"\nFormules acceptées : "+result.accepted_formulas.join(" ou ")+"\n"+(result.explanation||"");
-    s.answers.set(address,{formula,feedback,correct:result.correct});
-    for(const td of s.cells.values()) td.classList.remove("excel-reference");
-    const b=s.buttons.get(address); b.textContent=(result.correct?"✓ ":"✗ ")+formula; b.classList.add(result.correct?"excel-correct":"excel-wrong");
-    $("excel-feedback").textContent=feedback;
-    if(s.answers.size===s.buttons.size) $("excel-feedback").textContent += "\nExercice terminé : "+[...s.answers.values()].filter(a=>a.correct).length+" / "+s.buttons.size;
-  } catch(error) {
-    if(active()) $("excel-feedback").textContent="Validation non confirmée. "+(error.message||"Réessaie.");
-  } finally {
-    s.busy=false;
-    if(active()) { const locked=s.answers.has(address); $("validate-formula").disabled=locked; $("excel-formula").disabled=locked; }
-  }
-}
-$("validate-formula").addEventListener("click",()=>safe(validateExcel));
-$("excel-formula").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();safe(validateExcel);}});
 
-// Sélection de références dans les formules
-let excelDrag = null;
-function excelPicking() {
-  const s=excelState, f=$("excel-formula");
-  return !!(s && !s.busy && s.selected && !s.answers.has(s.selected) && f.value.startsWith("="));
-}
-function beginExcelReference(e,address) {
-  if (!excelPicking() || e.button !== 0) return;
-  e.preventDefault();
-  const f=$("excel-formula"), s=excelState;
-  const start=f.selectionStart ?? f.value.length, end=f.selectionEnd ?? start;
-  excelDrag={s,first:address,last:address,before:f.value.slice(0,start),after:f.value.slice(end)};
-  extendExcelReference(address);
-}
-function extendExcelReference(address) {
-  const d=excelDrag;
-  if (!d || d.s!==excelState || !excelPicking()) return;
-  d.last=address;
-  const f=$("excel-formula"), ref=d.first===address?address:d.first+":"+address;
-  f.value=d.before+ref+d.after;
-  f.setSelectionRange(d.before.length+ref.length,d.before.length+ref.length);
-  const sheet=d.s.exercise.spreadsheet;
-  const coords=a=>[sheet.columns.indexOf(a.replace(/\d+$/,"")),Number(a.match(/\d+$/)[0])];
-  const [x,y]=coords(d.first),[xx,yy]=coords(address);
-  for(const [key,td] of d.s.cells){const [c,r]=coords(key);td.classList.toggle("excel-reference",c>=Math.min(x,xx)&&c<=Math.max(x,xx)&&r>=Math.min(y,yy)&&r<=Math.max(y,yy));}
-}
-window.addEventListener("pointerup",()=>{if(!excelDrag)return;excelDrag=null;$("excel-formula").focus();});
-window.addEventListener("pointercancel",()=>{excelDrag=null;});
-$("excel-formula").addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.target.value="";for(const td of excelState?.cells.values()||[])td.classList.remove("excel-reference");}});
+$("excel-quiz-btn").addEventListener("click", () => safe(async () => {
+  await openPage("quiz");
+  await loadQuiz("Excel");
+}));

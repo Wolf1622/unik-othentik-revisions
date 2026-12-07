@@ -8,21 +8,6 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="app.js"></script>
-  <style>
-    #excel-grid {border-collapse:collapse;width:max-content;min-width:100%;color:#222;background:white;}
-    #excel-grid th,#excel-grid td {border:1px solid #d5d9d5;padding:8px;min-width:85px;text-align:left;}
-    #excel-grid th {background:#e8eee9;text-align:center;min-width:36px;}
-    #excel-grid .excel-cell {display:block;width:100%;min-height:36px;margin:0;padding:6px;background:#fff0b3;color:#493b00;border:2px solid transparent;border-radius:0;white-space:normal;overflow-wrap:anywhere;}
-    #excel-grid .excel-selected {border-color:#217346;}
-    #excel-grid .excel-correct {background:#d9f3df;color:#16552d;}
-    #excel-grid .excel-wrong {background:#fce0e0;color:#8a2020;}
-    #excel-feedback {white-space:pre-line;margin-top:12px;}
-    #excel-workspace .spreadsheet-container {overflow-x:auto;max-width:100%;}
-    #excel-workspace .formula-bar {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
-    #excel-formula {flex:1;min-width:120px;width:auto;}
-      #excel-grid td[data-address] {cursor:cell;user-select:none;}
-    #excel-grid td.excel-reference {outline:2px solid #3478d0;outline-offset:-2px;background:#dcecff;}
-  </style>
 </head>
 <body>
 
@@ -96,10 +81,6 @@
             <strong id="stat-quiz">0</strong>
           </article>
 
-          <article class="stat-card">
-            <span>📊 Exercices Excel</span>
-            <strong id="stat-excel">0</strong>
-          </article>
 
           <article class="stat-card">
             <span>🎓 Examens blancs</span>
@@ -167,25 +148,8 @@
       <!-- EXCEL -->
       <section id="page-excel" class="page" hidden>
         <h2>Entraînement Excel</h2>
-        <p>Travaille directement dans un tableau interactif.</p>
-
-        <div id="excel-list"></div>
-        <div id="excel-instructions"></div>
-
-        <div id="excel-workspace" hidden>
-          <div class="formula-bar">
-            <span id="selected-cell">A1</span>
-            <label for="excel-formula">fx</label>
-            <input id="excel-formula" placeholder="Saisis ta formule">
-            <button id="validate-formula">Valider</button>
-          </div>
-
-          <div class="spreadsheet-container">
-            <table id="excel-grid"></table>
-          </div>
-
-          <div id="excel-feedback" role="status"></div>
-        </div>
+        <p>Révise les fonctions et les formules avec des quiz. Pour la pratique, utilise Excel.</p>
+        <button id="excel-quiz-btn" type="button">Accéder aux quiz Excel</button>
       </section>
 
       <!-- EXAMENS BLANCS -->
